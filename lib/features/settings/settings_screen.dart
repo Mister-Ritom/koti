@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/design/koti_colors.dart';
 import '../../core/design/koti_spacing.dart';
+import '../../core/design/koti_radii.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/currency_provider.dart';
 import '../../domain/services/data_transfer_service.dart';
@@ -163,11 +164,76 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         onTap: () {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final textColor = isDark
+              ? KotiColors.darkTextPrimary
+              : KotiColors.lightTextPrimary;
+          final secondaryTextColor = isDark
+              ? KotiColors.darkTextSecondary
+              : KotiColors.lightTextSecondary;
+          final surfaceColor = isDark
+              ? KotiColors.darkSurface
+              : KotiColors.lightBackground;
+
           showCurrencyPicker(
             context: context,
             showFlag: true,
             showCurrencyName: true,
             showCurrencyCode: true,
+            showDragHandle: true,
+            searchHint: 'Search currencies or countries',
+            theme: CurrencyPickerThemeData(
+              backgroundColor: isDark
+                  ? KotiColors.darkSurfaceElevated
+                  : KotiColors.lightSurface,
+              shape: const RoundedRectangleBorder(
+                borderRadius: KotiRadii.bottomSheet,
+              ),
+              titleTextStyle: TextStyle(
+                color: textColor,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+              subtitleTextStyle: TextStyle(
+                color: secondaryTextColor,
+                fontSize: 13,
+              ),
+              currencySignTextStyle: TextStyle(
+                color: KotiColors.primaryAccent,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+              inputDecoration: InputDecoration(
+                hintText: 'Search currencies or countries',
+                hintStyle: TextStyle(color: secondaryTextColor),
+                prefixIcon: const Icon(Icons.search_rounded),
+                filled: true,
+                fillColor: surfaceColor,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: KotiSpacing.m,
+                  vertical: KotiSpacing.s,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: KotiRadii.roundedMedium,
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: KotiRadii.roundedMedium,
+                  borderSide: BorderSide(
+                    color: isDark
+                        ? KotiColors.darkDivider
+                        : KotiColors.lightDivider,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: KotiRadii.roundedMedium,
+                  borderSide: const BorderSide(
+                    color: KotiColors.primaryAccent,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
             onSelect: (Currency currency) {
               ref.read(currencyProvider.notifier).setCurrency(currency.symbol);
             },
