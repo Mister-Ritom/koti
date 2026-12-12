@@ -12,18 +12,38 @@ final walletDaoProvider = Provider<WalletDao>((ref) {
 });
 
 final walletsProvider = StreamProvider<List<Wallet>>((ref) {
+  final db = ref.watch(databaseProvider);
   final dao = ref.watch(walletDaoProvider);
   final prefs = ref.watch(sharedPreferencesProvider);
   return (() async* {
-    final wallets = await dao.getAllWallets();
-    if (wallets.isEmpty) {
-      await dao.insertWallet(WalletsCompanion.insert(
-        id: const Uuid().v4(),
-        name: 'Main Wallet',
-        type: 'cash',
-        initialBalance: drift.Value(prefs.getDouble('initialBalance') ?? 0.0),
-      ));
-    }
+    await db.transaction(() async {
+      var wallets = await dao.getAllWallets();
+      if (wallets.isEmpty) {
+        await dao.insertWallet(WalletsCompanion.insert(
+          id: const Uuid().v4(),
+          name: 'Main Wallet',
+          type: 'cash',
+          initialBalance: drift.Value(prefs.getDouble('initialBalance') ?? 0.0),
+        ));
+        wallets = await dao.getAllWallets();
+      }
+
+      final mainWallets = wallets.where((wallet) => wallet.name == 'Main Wallet').toList();
+      if (mainWallets.length > 1) {
+        var keeper = mainWallets.first;
+        for (final wallet in mainWallets.skip(1)) {
+          if (wallet.initialBalance.abs() > keeper.initialBalance.abs()) {
+            keeper = wallet;
+          }
+        }
+        for (final duplicate in mainWallets.where((wallet) => wallet.id != keeper.id)) {
+          await (db.update(db.transactions)
+                ..where((transaction) => transaction.walletId.equals(duplicate.id)))
+              .write(TransactionsCompanion(walletId: drift.Value(keeper.id)));
+          await dao.deleteWallet(duplicate);
+        }
+      }
+    });
     yield* dao.watchAllWallets();
   })();
 });
