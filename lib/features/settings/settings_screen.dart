@@ -9,6 +9,7 @@ import '../../core/design/koti_spacing.dart';
 import '../../core/design/koti_radii.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/currency_provider.dart';
+import '../../providers/balance_providers.dart';
 import '../../domain/services/data_transfer_service.dart';
 import '../../core/constants/app_constants.dart';
 
@@ -249,7 +250,7 @@ class SettingsScreen extends ConsumerWidget {
     messenger.showSnackBar(
       const SnackBar(
         content: Text('Exporting backup...'),
-        duration: Duration(hours: 1),
+        duration: Duration(seconds: 5),
       ),
     );
     final renderObject = context.findRenderObject();
@@ -271,15 +272,49 @@ class SettingsScreen extends ConsumerWidget {
     messenger.showSnackBar(
       const SnackBar(
         content: Text('Importing backup...'),
-        duration: Duration(hours: 1),
+        duration: Duration(seconds: 5),
       ),
     );
-    final success = await ref.read(dataTransferProvider).importData();
+    final success = await ref.read(dataTransferProvider).importData(
+      confirmVersionMismatch: (_, _) => _confirmVersionMismatch(context),
+    );
     if (context.mounted) {
+      if (success) {
+        ref.invalidate(themeModeProvider);
+        ref.invalidate(currencyProvider);
+        ref.invalidate(initialBalanceProvider);
+        ref.invalidate(hideBalanceProvider);
+      }
       messenger.showSnackBar(
         SnackBar(content: Text(success ? 'Import successful!' : 'Import failed or cancelled.')),
       );
     }
+  }
+
+  Future<bool> _confirmVersionMismatch(
+    BuildContext context,
+  ) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Backup version differs'),
+            content: Text(
+              'This backup uses a different JSON version and may not be compatible with this app. '
+              'Do you want to continue?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Import anyway'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   void _showPrivacyPolicy(BuildContext context) {

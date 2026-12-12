@@ -77,20 +77,50 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     messenger.showSnackBar(
       const SnackBar(
         content: Text('Importing backup...'),
-        duration: Duration(hours: 1),
+        duration: Duration(seconds: 5),
       ),
     );
 
-    final success = await ref.read(dataTransferProvider).importData();
+    final success = await ref.read(dataTransferProvider).importData(
+      confirmVersionMismatch: (_, _) => _confirmVersionMismatch(),
+    );
     if (!mounted) return;
 
     if (success) {
+      ref.invalidate(themeModeProvider);
+      ref.invalidate(currencyProvider);
+      ref.invalidate(initialBalanceProvider);
+      ref.invalidate(hideBalanceProvider);
       ref.read(onboardingCompletedProvider.notifier).completeOnboarding();
       context.go('/home');
     }
     messenger.showSnackBar(
       SnackBar(content: Text(success ? 'Import successful!' : 'Import failed or cancelled.')),
     );
+  }
+
+  Future<bool> _confirmVersionMismatch() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Backup version differs'),
+            content: Text(
+              'This backup uses a different JSON version and may not be compatible with this app. '
+              'Do you want to continue?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Import anyway'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   @override
