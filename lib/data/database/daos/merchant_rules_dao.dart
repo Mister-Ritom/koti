@@ -6,7 +6,7 @@ part 'merchant_rules_dao.g.dart';
 
 @DriftAccessor(tables: [MerchantRules])
 class MerchantRulesDao extends DatabaseAccessor<AppDatabase> with _$MerchantRulesDaoMixin {
-  MerchantRulesDao(AppDatabase db) : super(db);
+  MerchantRulesDao(super.db);
 
   Future<List<MerchantRule>> getAllRules() => select(merchantRules).get();
   

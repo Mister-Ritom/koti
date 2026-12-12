@@ -193,7 +193,6 @@ class SettingsScreen extends ConsumerWidget {
             showCurrencyName: true,
             showCurrencyCode: true,
             showDragHandle: true,
-            searchHint: 'Search currencies or countries',
             theme: CurrencyPickerThemeData(
               backgroundColor: isDark
                   ? KotiColors.darkSurfaceElevated

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
-import 'package:drift/drift.dart' as drift;
 import '../../core/design/koti_colors.dart';
 import '../../core/design/koti_spacing.dart';
-import '../../core/design/koti_radii.dart';
 import '../../providers/wallet_providers.dart';
 import '../../providers/currency_provider.dart';
 import '../../data/database/app_database.dart';

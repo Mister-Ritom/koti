@@ -24,7 +24,7 @@ void main() {
         ),
       ];
 
-      final report = AnalyticsService.generateMonthlyReport(transactions, now);
+      final report = AnalyticsService.generateMonthlyReport(transactions, now, 'USD');
 
       expect(report.totalIncome, 500);
       expect(report.totalExpense, 150);
@@ -49,7 +49,7 @@ void main() {
         ),
       ];
 
-      final report = AnalyticsService.generateMonthlyReport(transactions, june);
+      final report = AnalyticsService.generateMonthlyReport(transactions, june, 'USD');
 
       expect(report.totalIncome, 500);
       expect(report.totalExpense, 0); // July transaction excluded

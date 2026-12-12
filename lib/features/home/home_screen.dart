@@ -209,7 +209,6 @@ class _TransactionTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isExpense = transaction.type == 'expense';
     final currency = ref.watch(currencyProvider);
-    final hideBalance = ref.watch(hideBalanceProvider);
     final formattedAmount = transaction.amount.toStringAsFixed(2);
     final formattedDate = DateFormat('MMM d, yyyy').format(transaction.date);
     

@@ -18,7 +18,7 @@ final currencyProvider = StateNotifierProvider<CurrencyNotifier, String>((ref) {
     }
   }
   
-  return CurrencyNotifier(prefs, savedCurrency!);
+  return CurrencyNotifier(prefs, savedCurrency);
 });
 
 class CurrencyNotifier extends StateNotifier<String> {

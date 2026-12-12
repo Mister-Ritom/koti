@@ -7,7 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 /// is never a brand or a spending keyword.
 class SynonymGroups {
   /// Each entry: icon → list of synonyms that all resolve to that icon.
-  static final List<_SynonymGroup> groups = [
+  static final List<_SynonymGroup> _groups = [
     // ── Family & People ─────────────────────────────────────
     _SynonymGroup(FontAwesomeIcons.peopleGroup, [
       'family', 'parent', 'parents', 'mom', 'mum', 'mama', 'mommy', 'mummy',
@@ -368,11 +368,11 @@ class SynonymGroups {
 
   /// Fast lookup: synonym → icon.
   /// Built lazily on first access.
-  static late final Map<String, IconData> _flatMap = _buildFlatMap();
+  static final Map<String, IconData> _flatMap = _buildFlatMap();
 
   static Map<String, IconData> _buildFlatMap() {
     final map = <String, IconData>{};
-    for (final group in groups) {
+    for (final group in _groups) {
       for (final word in group.synonyms) {
         map[word] = group.icon;
       }
