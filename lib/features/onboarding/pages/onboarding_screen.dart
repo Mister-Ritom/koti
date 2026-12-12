@@ -13,6 +13,7 @@ import '../../../providers/theme_provider.dart';
 import '../../../core/design/koti_colors.dart';
 import '../../../core/design/koti_radii.dart';
 import '../../../core/design/koti_spacing.dart';
+import '../../../domain/services/data_transfer_service.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -71,6 +72,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
   }
 
+  Future<void> _importBackup() async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Importing backup...'),
+        duration: Duration(hours: 1),
+      ),
+    );
+
+    final success = await ref.read(dataTransferProvider).importData();
+    if (!mounted) return;
+
+    if (success) {
+      ref.read(onboardingCompletedProvider.notifier).completeOnboarding();
+      context.go('/home');
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(success ? 'Import successful!' : 'Import failed or cancelled.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -102,7 +124,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           
           // Next/Start Button
           Positioned(
-            bottom: KotiSpacing.xxl,
+            bottom: _currentPage == 0 ? KotiSpacing.xxl + 56 : KotiSpacing.xxl,
             left: KotiSpacing.l,
             right: KotiSpacing.l,
             child: FilledButton(
@@ -121,9 +143,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
           ),
+
+          if (_currentPage == 0)
+            Positioned(
+              bottom: KotiSpacing.xxl,
+              left: KotiSpacing.l,
+              right: KotiSpacing.l,
+              child: TextButton(
+                onPressed: _importBackup,
+                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                child: const Text('Import from Backup'),
+              ),
+            ),
           
           // Progress Dots
-          if (_currentPage < 3)
+          if (_currentPage > 0 && _currentPage < 3)
             Positioned(
               bottom: KotiSpacing.xxl + 80,
               left: 0,

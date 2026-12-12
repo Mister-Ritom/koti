@@ -245,18 +245,38 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _exportData(BuildContext context, WidgetRef ref) async {
-    final success = await ref.read(dataTransferProvider).exportData();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Exporting backup...'),
+        duration: Duration(hours: 1),
+      ),
+    );
+    final renderObject = context.findRenderObject();
+    final sharePositionOrigin = renderObject is RenderBox
+        ? renderObject.localToGlobal(Offset.zero) & renderObject.size
+        : null;
+    final success = await ref
+        .read(dataTransferProvider)
+        .exportData(sharePositionOrigin: sharePositionOrigin);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text(success ? 'Export successful!' : 'Export failed or cancelled.')),
       );
     }
   }
 
   Future<void> _importData(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Importing backup...'),
+        duration: Duration(hours: 1),
+      ),
+    );
     final success = await ref.read(dataTransferProvider).importData();
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(content: Text(success ? 'Import successful!' : 'Import failed or cancelled.')),
       );
     }

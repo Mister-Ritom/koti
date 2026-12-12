@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:ui';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -18,7 +20,7 @@ class DataTransferService {
 
   DataTransferService(this._dao);
 
-  Future<bool> exportData() async {
+  Future<bool> exportData({Rect? sharePositionOrigin}) async {
     try {
       final transactions = await _dao.getAllTransactions();
       final data = transactions
@@ -48,9 +50,18 @@ class DataTransferService {
       final file = File('${directory.path}/koti_backup.json');
       await file.writeAsString(jsonStr);
 
-      await Share.shareXFiles([XFile(file.path)], text: 'Koti Backup');
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        sharePositionOrigin: sharePositionOrigin,
+      );
       return true;
-    } catch (e) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to export backup',
+        name: 'koti.data_transfer',
+        error: error,
+        stackTrace: stackTrace,
+      );
       return false;
     }
   }
@@ -112,7 +123,13 @@ class DataTransferService {
         return true;
       }
       return false;
-    } catch (e) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'Failed to import backup',
+        name: 'koti.data_transfer',
+        error: error,
+        stackTrace: stackTrace,
+      );
       return false;
     }
   }
