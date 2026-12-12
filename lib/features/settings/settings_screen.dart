@@ -273,6 +273,16 @@ class SettingsScreen extends ConsumerWidget {
           'You are in complete control of your data via the export feature.'
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              launchUrl(
+                Uri.parse(AppConstants.privacyPolicyUrl),
+                mode: LaunchMode.externalApplication,
+              );
+            },
+            child: const Text('View Full Policy'),
+          ),
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('I Understand')),
         ],
       ),
@@ -280,8 +290,6 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   void _showReferral(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,

@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database/app_database.dart';
 import '../../providers/transaction_providers.dart';
+import '../../providers/currency_provider.dart';
 
 final monthlyAnalyticsProvider = Provider.family<AsyncValue<MonthlyReport>, DateTime>((ref, month) {
   final transactionsAsync = ref.watch(transactionsProvider);
-  
+  final currency = ref.watch(currencyProvider);
+
   return transactionsAsync.whenData((transactions) {
-    return AnalyticsService.generateMonthlyReport(transactions, month);
+    return AnalyticsService.generateMonthlyReport(transactions, month, currency);
   });
 });
 
@@ -15,8 +17,8 @@ class MonthlyReport {
   final double totalIncome;
   final double totalExpense;
   final double netChange;
-  final Map<String, double> categoryBreakdown; // By Merchant/Description
-  final Map<int, double> dailySpending; // Day of month -> amount spent
+  final Map<String, double> categoryBreakdown;
+  final Map<int, double> dailySpending;
   final List<String> insights;
   final Transaction? largestExpense;
   final int totalTransactions;
@@ -37,12 +39,16 @@ class MonthlyReport {
 }
 
 class AnalyticsService {
-  static MonthlyReport generateMonthlyReport(List<Transaction> allTransactions, DateTime month) {
+  static MonthlyReport generateMonthlyReport(
+    List<Transaction> allTransactions,
+    DateTime month,
+    String currency,
+  ) {
     final start = DateTime(month.year, month.month, 1);
     final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
-    
-    final monthTransactions = allTransactions.where((t) => 
-      t.date.isAfter(start.subtract(const Duration(seconds: 1))) && 
+
+    final monthTransactions = allTransactions.where((t) =>
+      t.date.isAfter(start.subtract(const Duration(seconds: 1))) &&
       t.date.isBefore(end.add(const Duration(seconds: 1)))
     ).toList();
 
@@ -59,62 +65,54 @@ class AnalyticsService {
       } else {
         expense += t.amount;
         expenseCount++;
-        
-        // Category breakdown (Group by first word or full description)
-        categories[t.description] = (categories[t.description] ?? 0) + t.amount;
-        
-        // Daily spending breakdown
+
+        final label = (t.merchant != null && t.merchant!.isNotEmpty) ? t.merchant! : t.description;
+        categories[label] = (categories[label] ?? 0) + t.amount;
+
         final day = t.date.day;
         daily[day] = (daily[day] ?? 0) + t.amount;
-        
+
         if (largest == null || t.amount > largest.amount) {
           largest = t;
         }
       }
     }
 
-    // Sort categories by highest spend
-    var sortedCategories = Map.fromEntries(
-      categories.entries.toList()..sort((a, b) => b.value.compareTo(a.value))
+    final sortedCategories = Map.fromEntries(
+      categories.entries.toList()..sort((a, b) => b.value.compareTo(a.value)),
     );
 
-    // Calculate Days Passed (for average daily spend)
     final now = DateTime.now();
-    int daysPassed = (month.year == now.year && month.month == now.month) 
-        ? now.day 
+    final daysPassed = (month.year == now.year && month.month == now.month)
+        ? now.day
         : end.day;
-    double avgDaily = daysPassed > 0 ? (expense / daysPassed) : 0;
+    final avgDaily = daysPassed > 0 ? (expense / daysPassed) : 0.0;
 
-    // --- Generate Advanced Insights ---
-    List<String> insights = [];
-    
-    // Net Flow Insight
+    final List<String> insights = [];
+
     if (expense > income && income > 0) {
-      insights.add("You've spent \$${(expense - income).toStringAsFixed(2)} more than you brought in this month.");
+      insights.add("You've spent $currency${(expense - income).toStringAsFixed(2)} more than you brought in this month.");
     } else if (income > expense) {
-      insights.add("Excellent! You are running a surplus of \$${(income - expense).toStringAsFixed(2)} this month.");
+      insights.add("You are running a surplus of $currency${(income - expense).toStringAsFixed(2)} this month.");
     }
 
-    // Velocity Insight
     if (avgDaily > 0) {
-      insights.add("You are spending an average of \$${avgDaily.toStringAsFixed(2)} per day.");
+      insights.add("You are spending an average of $currency${avgDaily.toStringAsFixed(2)} per day.");
     }
 
-    // Frequency Insight
     if (expenseCount > 0) {
-      insights.add("You made $expenseCount purchases this month.");
+      insights.add("You made $expenseCount purchase${expenseCount == 1 ? '' : 's'} this month.");
     }
 
-    // Largest Expense Insight
     if (largest != null) {
-      insights.add("Your heaviest single hit was \$${largest.amount.toStringAsFixed(2)} at ${largest.description}.");
+      final label = (largest.merchant != null && largest.merchant!.isNotEmpty) ? largest.merchant! : largest.description;
+      insights.add("Your largest single expense was $currency${largest.amount.toStringAsFixed(2)} at $label.");
     }
-    
-    // Highest Spending Day Insight
+
     if (daily.isNotEmpty) {
-      var busiestDay = daily.entries.reduce((a, b) => a.value > b.value ? a : b);
+      final busiestDay = daily.entries.reduce((a, b) => a.value > b.value ? a : b);
       if (busiestDay.value > (avgDaily * 2)) {
-        insights.add("Watch out—on the ${busiestDay.key}th you spent \$${busiestDay.value.toStringAsFixed(2)}, making it your highest spending day.");
+        insights.add("Your highest spending day was the ${busiestDay.key}th at $currency${busiestDay.value.toStringAsFixed(2)}.");
       }
     }
 

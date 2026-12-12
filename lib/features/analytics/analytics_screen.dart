@@ -79,7 +79,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       children: [
                         Expanded(child: _SummaryCard(title: 'Income', amount: report.totalIncome, color: KotiColors.income)),
                         const SizedBox(width: KotiSpacing.m),
-                        Expanded(child: _SummaryCard(title: 'Expense', amount: report.totalExpense, color: Colors.white, bgColor: KotiColors.expense)),
+                        Expanded(child: _SummaryCard(title: 'Expense', amount: report.totalExpense, color: KotiColors.expense)),
                       ],
                     ),
                     const SizedBox(height: KotiSpacing.xxl),
@@ -196,16 +196,40 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(KotiSpacing.l),
                         decoration: BoxDecoration(
-                          color: KotiColors.primaryAccent.withValues(alpha: 0.1),
+                          color: isDark ? KotiColors.darkSurfaceElevated : Colors.white,
                           borderRadius: KotiRadii.roundedLarge,
-                          border: Border.all(color: KotiColors.primaryAccent.withValues(alpha: 0.3)),
+                          border: Border.all(
+                            color: isDark
+                              ? KotiColors.primaryAccent.withValues(alpha: 0.3)
+                              : KotiColors.primaryAccent.withValues(alpha: 0.2),
+                          ),
+                          boxShadow: [
+                            if (!isDark)
+                              BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 3)),
+                          ],
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.auto_awesome, color: KotiColors.primaryAccent),
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: KotiColors.primaryAccent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(Icons.auto_awesome, color: KotiColors.primaryAccent, size: 20),
+                            ),
                             const SizedBox(width: KotiSpacing.m),
-                            Expanded(child: Text(i, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.4))),
+                            Expanded(
+                              child: Text(
+                                i,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  height: 1.5,
+                                  color: isDark ? KotiColors.darkTextPrimary : KotiColors.lightTextPrimary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -274,6 +298,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   List<Widget> _generateLegend(Map<String, double> data) {
     final colors = [KotiColors.primaryAccent, Colors.blueAccent, Colors.amber, Colors.purpleAccent, Colors.teal];
     int i = 0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return data.entries.take(5).map((e) {
       final color = colors[i % colors.length];
       i++;
@@ -283,7 +308,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
           children: [
             Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 8),
-            Expanded(child: Text(e.key, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Expanded(
+              child: Text(
+                e.key,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? KotiColors.darkTextPrimary : KotiColors.lightTextPrimary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
       );
@@ -295,25 +331,88 @@ class _SummaryCard extends ConsumerWidget {
   final String title;
   final double amount;
   final Color color;
-  final Color? bgColor;
 
-  const _SummaryCard({required this.title, required this.amount, required this.color, this.bgColor});
+  const _SummaryCard({
+    required this.title,
+    required this.amount,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = ref.watch(currencyProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = isDark ? KotiColors.darkSurfaceElevated : Colors.white;
+
     return Container(
-      padding: const EdgeInsets.all(KotiSpacing.l),
       decoration: BoxDecoration(
-        color: bgColor != null ? bgColor!.withValues(alpha: 0.15) : color.withValues(alpha: 0.15),
+        color: surfaceColor,
         borderRadius: KotiRadii.roundedLarge,
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.06),
+        ),
+        boxShadow: [
+          if (!isDark)
+            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4)),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.bold)),
-          const SizedBox(height: KotiSpacing.m),
-          Text('$currency${amount.toStringAsFixed(2)}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold, color: color)),
+          // Colored accent bar at top
+          Container(
+            height: 4,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(16),
+                topRight: Radius.circular(16),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(KotiSpacing.l),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        color == KotiColors.expense
+                            ? Icons.trending_down_rounded
+                            : Icons.trending_up_rounded,
+                        size: 16,
+                        color: color,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: isDark ? KotiColors.darkTextSecondary : KotiColors.lightTextSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: KotiSpacing.m),
+                Text(
+                  '$currency${amount.toStringAsFixed(2)}',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? KotiColors.darkTextPrimary : KotiColors.lightTextPrimary,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
