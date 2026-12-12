@@ -77,7 +77,7 @@ class KotiTheme {
         color: KotiColors.lightSurfaceElevated,
         shape: const RoundedRectangleBorder(borderRadius: KotiRadii.roundedXLarge),
         elevation: 4,
-        shadowColor: Colors.black.withOpacity(0.06), // Not changing withOpacity for now to ensure compile
+        shadowColor: Colors.black.withValues(alpha: 0.06),
         margin: EdgeInsets.zero,
       ),
       bottomSheetTheme: const BottomSheetThemeData(

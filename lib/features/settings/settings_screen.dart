@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:currency_picker/currency_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/design/koti_colors.dart';
 import '../../core/design/koti_spacing.dart';
@@ -10,6 +11,10 @@ import '../../core/design/koti_radii.dart';
 import '../../providers/theme_provider.dart';
 import '../../providers/currency_provider.dart';
 import '../../providers/balance_providers.dart';
+import '../../providers/database_provider.dart';
+import '../../providers/wallet_providers.dart';
+import '../../providers/transaction_providers.dart';
+import '../../data/database/app_database.dart';
 import '../../domain/services/data_transfer_service.dart';
 import '../../core/constants/app_constants.dart';
 
@@ -50,6 +55,12 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Import Backup',
             subtitle: 'Restore from a JSON file',
             onTap: () => _importData(context, ref),
+          ),
+          _SettingsTile(
+            icon: Icons.delete_sweep_outlined,
+            title: 'Delete data',
+            subtitle: 'Remove your transactions, wallets, categories, and saved merchant rules',
+            onTap: () => _confirmDeleteData(context, ref),
           ),
           _SettingsTile(
             icon: Icons.shield_outlined,
@@ -284,10 +295,55 @@ class SettingsScreen extends ConsumerWidget {
         ref.invalidate(currencyProvider);
         ref.invalidate(initialBalanceProvider);
         ref.invalidate(hideBalanceProvider);
+        ref.invalidate(walletsProvider);
+        ref.invalidate(transactionsProvider);
       }
       messenger.showSnackBar(
         SnackBar(content: Text(success ? 'Import successful!' : 'Import failed or cancelled.')),
       );
+    }
+  }
+
+  Future<void> _confirmDeleteData(BuildContext context, WidgetRef ref) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.delete_forever_outlined, color: KotiColors.expense),
+        title: const Text('Delete your data?'),
+        content: const Text(
+          'This permanently deletes all transactions, wallets, categories, and saved merchant rules on this device. '
+          'Your Main Wallet will remain with a zero balance. Export a backup first if you want to keep a copy.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: KotiColors.expense, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete data'),
+          ),
+        ],
+      ),
+    ) ?? false;
+    if (!shouldDelete) return;
+
+    final db = ref.read(databaseProvider);
+    await db.transaction(() async {
+      await db.delete(db.transactions).go();
+      await db.delete(db.wallets).go();
+      await db.into(db.wallets).insert(WalletsCompanion.insert(
+        id: const Uuid().v4(),
+        name: 'Main Wallet',
+        type: 'cash',
+      ));
+      await db.delete(db.merchantRules).go();
+      await db.delete(db.categories).go();
+    });
+    await ref.read(sharedPreferencesProvider).setDouble('initialBalance', 0);
+    ref.invalidate(initialBalanceProvider);
+    ref.invalidate(walletsProvider);
+    ref.invalidate(transactionsProvider);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your data has been deleted.')));
     }
   }
 

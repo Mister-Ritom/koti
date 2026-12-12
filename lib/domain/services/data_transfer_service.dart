@@ -9,13 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../data/database/app_database.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/theme_provider.dart';
 
 const _backupFormat = 'koti-backup';
-const currentJsonVersion = 2;
+const currentJsonVersion = 3;
 const _preferenceKeys = {
   'themeMode',
   'currency_symbol',
@@ -39,11 +40,32 @@ class DataTransferService {
   Future<bool> exportData({Rect? sharePositionOrigin}) async {
     try {
       final transactions = await _db.select(_db.transactions).get();
-      final wallets = await _db.select(_db.wallets).get();
+      var wallets = await _db.select(_db.wallets).get();
+      var mainWallet = _findMainWallet(wallets);
+      if (mainWallet == null) {
+        final legacyBalance = _prefs.getDouble('initialBalance') ?? 0.0;
+        final id = const Uuid().v4();
+        await _db.into(_db.wallets).insert(WalletsCompanion.insert(
+          id: id,
+          name: 'Main Wallet',
+          type: 'cash',
+          initialBalance: Value(legacyBalance),
+        ));
+        wallets = await _db.select(_db.wallets).get();
+        mainWallet = _findMainWallet(wallets);
+      } else if (mainWallet.initialBalance == 0 &&
+          (_prefs.getDouble('initialBalance') ?? 0) != 0) {
+        await (_db.update(_db.wallets)..where((w) => w.id.equals(mainWallet!.id)))
+            .write(WalletsCompanion(initialBalance: Value(_prefs.getDouble('initialBalance')!)));
+        wallets = await _db.select(_db.wallets).get();
+        mainWallet = _findMainWallet(wallets);
+      }
+      final mainWalletId = mainWallet!.id;
+      final walletIds = wallets.map((wallet) => wallet.id).toSet();
       final categories = await _db.select(_db.categories).get();
       final merchantRules = await _db.select(_db.merchantRules).get();
       final preferences = <String, Object>{};
-      for (final key in _preferenceKeys) {
+      for (final key in _preferenceKeys.where((key) => key != 'initialBalance')) {
         final value = _prefs.get(key);
         if (value != null) preferences[key] = value;
       }
@@ -68,7 +90,9 @@ class DataTransferService {
                 'categoryUuid': categoryUuids[t.categoryId],
                 'notes': t.notes,
                 'paymentMethod': t.paymentMethod,
-                'walletId': t.walletId,
+                'walletId': t.walletId != null && walletIds.contains(t.walletId)
+                    ? t.walletId
+                    : mainWalletId,
                 'isRecurring': t.isRecurring,
                 'date': t.date.toIso8601String(),
                 'createdAt': t.createdAt.toIso8601String(),
@@ -227,12 +251,24 @@ class DataTransferService {
       final preferences = isLegacy
           ? <String, Object>{}
           : _readPreferences(data['preferences']);
+      final walletIdMap = <String, String>{};
+      late String mainWalletId;
 
       await _db.transaction(() async {
-        final existingWallets = await _db.select(_db.wallets).get();
-        final walletIds = existingWallets.map((w) => w.id).toSet();
+        var existingWallets = await _db.select(_db.wallets).get();
+        var existingMainWallet = _findMainWallet(existingWallets);
         for (final wallet in wallets) {
-          if (walletIds.add(wallet['id'] as String)) {
+          final backupId = wallet['id'] as String;
+          if (wallet['name'] == 'Main Wallet' && existingMainWallet != null) {
+            walletIdMap[backupId] = existingMainWallet.id;
+            await (_db.update(_db.wallets)
+                  ..where((w) => w.id.equals(existingMainWallet!.id)))
+                .write(WalletsCompanion(
+                  initialBalance: Value(wallet['initialBalance'] as double),
+                ));
+          } else if (existingWallets.any((existing) => existing.id == backupId)) {
+            walletIdMap[backupId] = backupId;
+          } else {
             await _db
                 .into(_db.wallets)
                 .insert(
@@ -247,8 +283,33 @@ class DataTransferService {
                     fontPackage: Value(wallet['fontPackage'] as String?),
                   ),
                 );
+            walletIdMap[backupId] = backupId;
           }
         }
+
+        existingWallets = await _db.select(_db.wallets).get();
+        existingMainWallet = _findMainWallet(existingWallets);
+        if (existingMainWallet == null) {
+          final backupInitialBalance = preferences['initialBalance'] as double? ?? 0;
+          final id = const Uuid().v4();
+          await _db.into(_db.wallets).insert(WalletsCompanion.insert(
+            id: id,
+            name: 'Main Wallet',
+            type: 'cash',
+            initialBalance: Value(backupInitialBalance),
+          ));
+          existingWallets = await _db.select(_db.wallets).get();
+          existingMainWallet = _findMainWallet(existingWallets);
+        } else if (wallets.isEmpty && preferences['initialBalance'] is double) {
+          await (_db.update(_db.wallets)
+                ..where((w) => w.id.equals(existingMainWallet!.id)))
+              .write(WalletsCompanion(
+                initialBalance: Value(preferences['initialBalance'] as double),
+              ));
+          existingWallets = await _db.select(_db.wallets).get();
+          existingMainWallet = _findMainWallet(existingWallets);
+        }
+        mainWalletId = existingMainWallet!.id;
 
         final existingCategories = await _db.select(_db.categories).get();
         final categoryIdsByUuid = {
@@ -308,10 +369,18 @@ class DataTransferService {
         final transactionUuids = existingTransactions
             .map((t) => t.uuid)
             .toSet();
+        final availableWalletIds = existingWallets.map((w) => w.id).toSet();
         for (final transaction in transactions) {
           final uuid = transaction['uuid'] as String;
           if (!transactionUuids.add(uuid)) continue;
           final categoryUuid = transaction['categoryUuid'] as String?;
+          final backupWalletId = transaction['walletId'] as String?;
+          final importedWalletId = backupWalletId == null
+              ? mainWalletId
+              : walletIdMap[backupWalletId] ??
+                    (availableWalletIds.contains(backupWalletId)
+                        ? backupWalletId
+                        : mainWalletId);
           await _db
               .into(_db.transactions)
               .insert(
@@ -330,7 +399,7 @@ class DataTransferService {
                   iconCodePoint: Value(transaction['iconCodePoint'] as int?),
                   fontFamily: Value(transaction['fontFamily'] as String?),
                   fontPackage: Value(transaction['fontPackage'] as String?),
-                  walletId: Value(transaction['walletId'] as String?),
+                  walletId: Value(importedWalletId),
                   date: DateTime.parse(transaction['date'] as String),
                   notes: Value(transaction['notes'] as String?),
                   paymentMethod: Value(transaction['paymentMethod'] as String?),
@@ -504,6 +573,13 @@ class DataTransferService {
       }
     }
     return result;
+  }
+
+  Wallet? _findMainWallet(List<Wallet> wallets) {
+    for (final wallet in wallets) {
+      if (wallet.name == 'Main Wallet') return wallet;
+    }
+    return null;
   }
 
   List<Map<String, dynamic>> _records(Object? value, String name) {
